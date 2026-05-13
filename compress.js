@@ -27,10 +27,42 @@ const outputPath = path.join(parsedPath.dir, `${parsedPath.name}.min${parsedPath
 console.log(`⏳ 正在加载并压缩: ${parsedPath.base} ...`);
 
 // 4. 执行 Sharp 转换流水线
-// sharp 会自动根据 outputPath 的文件后缀进行格式推断并执行对应的压缩处理
-sharp(resolvedInput)
+const isGif = parsedPath.ext.toLowerCase() === '.gif';
+
+let sharpInstance;
+if (isGif) {
+  // 对于 GIF 文件，保留所有动画帧并忽略像素大小限制，设置快速压缩
+  sharpInstance = sharp(resolvedInput, {
+    animated: true,
+    limitInputPixels: false
+  }).gif({
+    effort: 1
+  });
+} else {
+  // 对于普通图片，sharp 会自动根据文件后缀进行推断压缩
+  sharpInstance = sharp(resolvedInput);
+}
+
+// 简单的命令行加载动画 (Spinner)
+const spinnerFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+let frameIndex = 0;
+const loadingTimer = setInterval(() => {
+  // \r 使光标回到行首，不停覆盖当前行内容
+  process.stdout.write(`\r🔮 正在拼命压缩中，这可能需要一点时间... ${spinnerFrames[frameIndex]}  `);
+  frameIndex = (frameIndex + 1) % spinnerFrames.length;
+}, 80);
+
+const startTime = Date.now(); // 记录开始时间
+
+sharpInstance
   .toFile(outputPath)
   .then(info => {
+    clearInterval(loadingTimer);
+    process.stdout.write('\r\x1b[K'); // 执行成功后，清理掉动画占用的那一行
+
+    const endTime = Date.now(); // 记录结束时间
+    const timeTaken = ((endTime - startTime) / 1000).toFixed(2); // 计算耗时(秒)
+
     const originalSize = (fs.statSync(resolvedInput).size / 1024).toFixed(2);
     const newSize = (info.size / 1024).toFixed(2);
     const ratio = (((originalSize - newSize) / originalSize) * 100).toFixed(2);
@@ -38,7 +70,15 @@ sharp(resolvedInput)
     console.log(`✅ 压缩执行成功!`);
     console.log(`📦 保存至: ${outputPath}`);
     console.log(`📉 体积变化: ${originalSize} KB -> ${newSize} KB （锐减了 ${ratio}%）`);
+    console.log(`⏱️  耗时: ${timeTaken} 秒`);
+    process.exit(0);
   })
   .catch(err => {
+    clearInterval(loadingTimer);
+    process.stdout.write('\r\x1b[K'); // 甚至报错也要清理掉动画行
+
     console.error('❌ 压缩过程发生严重异常:', err.message);
+    process.exit(1);
+  }).finally(() => {
+    console.log('⏹️ 压缩流程已结束。');
   });
