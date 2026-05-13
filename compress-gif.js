@@ -29,7 +29,7 @@ sharp(inputFile, {
     limitInputPixels: false // Bypass pixel limit for large animated GIFs
   })
   .gif({
-    effort: 7 // Effort for GIF compression, between 1 (fastest) and 10 (slowest)
+    effort: 1 // Effort for GIF compression, between 1 (fastest) and 10 (slowest). Set to 1 for speed.
   })
   .toFile(outputFile)
   .then(info => {
@@ -39,7 +39,9 @@ sharp(inputFile, {
     console.log(`Original size: ${(originalSize / 1024 / 1024).toFixed(2)} MB`);
     console.log(`Compressed size: ${(info.size / 1024 / 1024).toFixed(2)} MB`);
     console.log(`Reduction: ${((1 - info.size / originalSize) * 100).toFixed(2)}%`);
+    process.exit(0);
   })
   .catch(err => {
     console.error('Error during compression:', err.message);
+    process.exit(1);
   });
