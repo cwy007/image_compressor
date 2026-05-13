@@ -33,11 +33,19 @@ let sharpInstance;
 if (isGif) {
   // 对于 GIF 文件，保留所有动画帧并忽略像素大小限制，设置快速压缩
   sharpInstance = sharp(resolvedInput, {
-    animated: true,
-    limitInputPixels: false
-  }).gif({
-    effort: 1
-  });
+      animated: true,
+      limitInputPixels: false
+    })
+    // 优化1：限制最大宽度（如录屏 GIF 通常宽度极大，缩小分辨率能呈指数级降低处理时间）
+    .resize({
+      width: 1080,
+      withoutEnlargement: true
+    })
+    .gif({
+      effort: 1, // 最低计算强度（提速）
+      colors: 10, // 色彩数（默认 256）。减少调色板颜色能显著减小体积
+      // dither: 0.5 // 抖动比例。降低可减小体积，对屏幕录制非常有效
+    });
 } else {
   // 对于普通图片，sharp 会自动根据文件后缀进行推断压缩
   sharpInstance = sharp(resolvedInput);
